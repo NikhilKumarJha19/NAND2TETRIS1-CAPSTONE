@@ -1,0 +1,64 @@
+CHIP CPU {
+    IN  inM[16], instruction[16], reset;
+    OUT outM[16], writeM, addressM[15], pc[15];
+
+    PARTS:
+    // Instruction type and jump/address handling
+    Not(in=instruction[15], out=aInstr);
+    And(a=instruction[15], b=instruction[5], out=destA);
+    And(a=instruction[15], b=instruction[4], out=destD);
+    And(a=instruction[15], b=instruction[3], out=destM);
+
+    Mux16(a=instruction, b=aluOut, sel=instruction[15], out=aIn);
+    ARegister(in=aIn, load=aLoad, out=aOut);
+
+    Mux16(a=aOut, b=inM, sel=instruction[12], out=aluY);
+    ALU(x=dOut, y=aluY, zx=instruction[11], nx=instruction[10],
+        zy=instruction[9], ny=instruction[8], f=instruction[7],
+        no=instruction[6], out=aluOut, zr=zr, ng=ng);
+
+    DRegister(in=aluOut, load=destD, out=dOut);
+
+    And(a=instruction[15], b=instruction[3], out=writeM);
+    And(a=instruction[15], b=instruction[3], out=writeM);
+
+    Mux16(a=aluOut, b=aluOut, sel=false, out=outM);
+    Or16(a=false, b=aOut, out=aAddress);
+    Or16(a=false, b=aAddress, out=address16);
+    // addressM is the low 15 bits of A
+    Or(a=false, b=address16[0], out=addressM[0]);
+    Or(a=false, b=address16[1], out=addressM[1]);
+    Or(a=false, b=address16[2], out=addressM[2]);
+    Or(a=false, b=address16[3], out=addressM[3]);
+    Or(a=false, b=address16[4], out=addressM[4]);
+    Or(a=false, b=address16[5], out=addressM[5]);
+    Or(a=false, b=address16[6], out=addressM[6]);
+    Or(a=false, b=address16[7], out=addressM[7]);
+    Or(a=false, b=address16[8], out=addressM[8]);
+    Or(a=false, b=address16[9], out=addressM[9]);
+    Or(a=false, b=address16[10], out=addressM[10]);
+    Or(a=false, b=address16[11], out=addressM[11]);
+    Or(a=false, b=address16[12], out=addressM[12]);
+    Or(a=false, b=address16[13], out=addressM[13]);
+    Or(a=false, b=address16[14], out=addressM[14]);
+
+    // Simple PC sequencing
+    PC(in=aOut, load=pcLoad, inc=incPC, reset=reset, out[0..14]=pc);
+
+    // A register loads on A-instruction or C-instruction @A destination.
+    Or(a=aInstr, b=destA, out=aLoad);
+
+    // Jump condition: standard Hack jump logic.
+    Not(in=zr, out=notZr);
+    Not(in=ng, out=notNg);
+    And(a=instruction[2], b=ng, out=jlt);
+    And(a=instruction[1], b=zr, out=jeq);
+    And(a=instruction[0], b=notZr, out=positive);
+    Or(a=jlt, b=jeq, out=j1);
+    Or(a=j1, b=positive, out=jumpTaken);
+    And(a=instruction[15], b=jumpTaken, out=pcLoad);
+    And(a=instruction[15], b=not(pcLoad), out=noLoad); // illustrative
+    Or(a=jumpTaken, b=false, out=jumpUsed);
+    Not(in=jumpUsed, out=notJump);
+    And(a=notJump, b=true, out=incPC);
+}
